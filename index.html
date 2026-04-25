@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+    <title>COINS STACK | Global Investment Terminal</title>
+    <script src="https://s3.tradingview.com/tv.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;500;700&family=Syne:wght@800&family=JetBrains+Mono:wght@700&display=swap" rel="stylesheet"/>
+    <style>
+        :root {
+            --gold: #f7931a; --dark: #05050a; --dark2: #0f0f1e; --card: rgba(255,255,255,0.04);
+            --border: rgba(255,255,255,0.08); --green: #06ffa5; --red: #ff4d6d; --purple: #7c3aed;
+            --text: #e2e8f0; --muted: #64748b;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+        html, body { height: 100%; overflow-x: hidden; background: var(--dark); color: var(--text); font-family: 'Space Grotesk', sans-serif; }
+
+        .page { display: none; }
+        .page.active { display: block; }
+        #pg-auth.active { display: flex; align-items: center; justify-content: center; position: fixed; inset: 0; background: #000; z-index: 9999; }
+        
+        .auth-box { width: 90%; max-width: 400px; padding: 40px; background: var(--card); border: 1px solid var(--border); border-radius: 32px; text-align: center; backdrop-filter: blur(20px); }
+        .auth-logo { font-family: 'Syne'; font-size: 2.4rem; color: var(--gold); margin-bottom: 8px; }
+        
+        .topnav { display: flex; justify-content: space-between; align-items: center; padding: 20px 6%; border-bottom: 1px solid var(--border); background: rgba(5,5,10,0.8); backdrop-filter: blur(15px); position: sticky; top: 0; z-index: 100; }
+        
+        .portfolio-card { margin: 24px 6%; background: linear-gradient(145deg, #10101a, #05050a); padding: 40px 30px; border-radius: 28px; border: 1px solid var(--border); text-align: center; border-top: 4px solid var(--gold); }
+        .port-balance { font-family: 'JetBrains Mono'; font-size: 3rem; font-weight: 700; color: #fff; margin: 10px 0; }
+        
+        .asset-card { display: flex; align-items: center; justify-content: space-between; background: var(--card); border: 1px solid var(--border); padding: 18px 20px; border-radius: 20px; margin: 0 6% 12px; }
+        .asset-icon { width: 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; background: rgba(255,255,255,0.05); font-size: 1.1rem; }
+        
+        .admin-btn { background: rgba(124,58,237,0.15); color: #a78bfa; border: 1px solid rgba(124,58,237,0.3); padding: 7px 14px; border-radius: 10px; font-size: 0.7rem; font-weight: 700; cursor: pointer; display: none; }
+        .user-row { background: var(--card); border: 1px solid var(--border); padding: 20px; border-radius: 18px; margin-bottom: 15px; border-left: 4px solid var(--purple); }
+        
+        .inp { width: 100%; padding: 16px; background: rgba(255,255,255,0.05); border: 1px solid var(--border); color: #fff; border-radius: 14px; margin-bottom: 12px; outline: none; }
+        .btn-gold { width: 100%; padding: 18px; border-radius: 14px; border: none; font-weight: 800; cursor: pointer; background: var(--gold); color: #000; margin-bottom: 10px; }
+        #chart-container { height: 380px; margin: 0 6% 30px; border-radius: 24px; overflow: hidden; border: 1px solid var(--border); }
+    </style>
+</head>
+<body>
+
+<div id="pg-auth" class="page active">
+    <div class="auth-box">
+        <div class="auth-logo">COINS STACK</div>
+        <p style="font-size:0.6rem; letter-spacing:5px; color:var(--muted); margin-bottom:35px;">INVESTMENT GROUP</p>
+        <input class="inp" type="email" id="auth-email" placeholder="Institutional Email"/>
+        <input class="inp" type="password" id="auth-pass" placeholder="Access Key"/>
+        <button class="btn-gold" onclick="handleAuth()">LOGIN TO TERMINAL</button>
+        <button class="btn-gold" style="background:#111; color:#fff; font-size:0.7rem;" onclick="handleSignUp()">CREATE NEW ACCOUNT</button>
+    </div>
+</div>
+
+<div id="pg-dash" class="page">
+    <nav class="topnav">
+        <div style="font-family:'Syne'; font-weight:800; color:var(--gold); font-size:1.1rem;">COINS STACK</div>
+        <div style="display:flex; gap:12px; align-items:center;">
+            <button class="admin-btn" id="admin-btn" onclick="showPage('pg-admin')">GOD MODE</button>
+            <button onclick="handleLogout()" style="background:none; border:none; color:var(--red); font-size:0.75rem; font-weight:700; cursor:pointer;">SECURE EXIT</button>
+        </div>
+    </nav>
+
+    <div class="portfolio-card">
+        <p style="font-size:0.65rem; letter-spacing:3px; color:var(--muted); font-weight:700;">TOTAL VAULT VALUATION</p>
+        <div class="port-balance">$<span id="user-bal">0.00</span></div>
+        <p style="color:var(--green); font-size:0.65rem; font-weight:700;">✦ LIVE SECURED AUDIT</p>
+    </div>
+
+    <div id="chart-container"></div>
+    <div id="market-list"></div>
+</div>
+
+<div id="pg-admin" class="page" style="padding:30px 6%;">
+    <div style="display:flex; justify-content:space-between; margin-bottom:30px; align-items:center;">
+        <h2 style="font-family:'Syne'; color:var(--purple);">NETWORK USERS</h2>
+        <button onclick="showPage('pg-dash')" style="background:var(--card); color:white; border:none; padding:10px 20px; border-radius:12px; cursor:pointer;">Back</button>
+    </div>
+    <div id="admin-user-list">Scanning network nodes...</div>
+</div>
+
+<script>
+    // --- INTEGRATED SETTINGS ---
+    const SUPABASE_URL = "https://dmavlnbckuevahqgaeii.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_KiXp3iopu7Z7aG8n44Qthw_3HNFdi_D"; 
+    const ADMIN_EMAILS = ["morrisonstevewilson@gmail.com"]; 
+
+    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const coins = [
+        { id: 'btc', name: 'Bitcoin', symbol: 'BTCUSDT', icon: '₿', color: '#f7931a' },
+        { id: 'eth', name: 'Ethereum', symbol: 'ETHUSDT', icon: 'Ξ', color: '#627eea' },
+        { id: 'sol', name: 'Solana', symbol: 'SOLUSDT', icon: 'S', color: '#00ffbd' }
+    ];
+
+    function showPage(id) {
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        if(id === 'pg-admin') loadAdminData();
+    };
+
+    async function handleAuth() {
+        const email = document.getElementById('auth-email').value;
+        const password = document.getElementById('auth-pass').value;
+        const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+        if (error) alert(error.message);
+    };
+
+    async function handleSignUp() {
+        const email = document.getElementById('auth-email').value;
+        const password = document.getElementById('auth-pass').value;
+        const { error } = await supabaseClient.auth.signUp({ email, password });
+        if (error) alert(error.message);
+        else alert("Account created successfully!");
+    }
+
+    async function handleLogout() {
+        await supabaseClient.auth.signOut();
+        location.reload();
+    };
+
+    supabaseClient.auth.onAuthStateChange(async (event, session) => {
+        if (session) {
+            showPage('pg-dash');
+            if (ADMIN_EMAILS.includes(session.user.email)) {
+                document.getElementById('admin-btn').style.display = 'block';
+            }
+            fetchBalance(session.user.id);
+            new TradingView.widget({ "autosize": true, "symbol": "BINANCE:BTCUSDT", "theme": "dark", "container_id": "chart-container", "hide_side_toolbar": true });
+            renderMarket();
+            updatePrices();
+            setInterval(updatePrices, 15000);
+        } else {
+            showPage('pg-auth');
+        }
+    });
+
+    async function fetchBalance(uid) {
+        const { data } = await supabaseClient.from('profiles').select('balance').eq('id', uid).single();
+        if (data) document.getElementById('user-bal').innerText = parseFloat(data.balance).toLocaleString();
+    }
+
+    function renderMarket() {
+        document.getElementById('market-list').innerHTML = coins.map(c => `
+            <div class="asset-card">
+                <div style="display:flex; align-items:center; gap:15px;">
+                    <div class="asset-icon" style="color:${c.color}">${c.icon}</div>
+                    <div><div style="font-weight:700">${c.name}</div><div style="font-size:0.6rem; color:var(--muted)">${c.symbol}</div></div>
+                </div>
+                <div style="text-align:right;"><div id="price-${c.id}" style="font-family:'JetBrains Mono'; font-weight:700">$0.00</div></div>
+            </div>
+        `).join('');
+    }
+
+    async function updatePrices() {
+        try {
+            const res = await fetch('https://api.binance.com/api/v3/ticker/price');
+            const data = await res.json();
+            coins.forEach(c => {
+                const t = data.find(ticker => ticker.symbol === c.symbol);
+                if (t) document.getElementById(`price-${c.id}`).innerText = '$' + parseFloat(t.price).toLocaleString();
+            });
+        } catch(e) {}
+    }
+
+    async function loadAdminData() {
+        const { data, error } = await supabaseClient.from('profiles').select('*');
+        if (data) {
+            document.getElementById('admin-user-list').innerHTML = data.map(u => `
+                <div class="user-row">
+                    <p style="font-size:0.8rem;"><b>User:</b> ${u.email}</p>
+                    <p style="color:var(--gold); font-size:1.4rem; margin:8px 0;">$${parseFloat(u.balance).toLocaleString()}</p>
+                    <button onclick="updateUserBal('${u.id}')" style="width:100%; padding:12px; background:var(--purple); color:white; border:none; border-radius:8px; font-weight:700; cursor:pointer;">UPDATE VAULT</button>
+                </div>
+            `).join('');
+        } else {
+            document.getElementById('admin-user-list').innerHTML = "No users found in database.";
+        }
+    }
+
+    window.updateUserBal = async (uid) => {
+        const val = prompt("Enter New Vault Valuation:");
+        if (val) {
+            await supabaseClient.from('profiles').update({ balance: parseFloat(val) }).eq('id', uid);
+            loadAdminData();
+        }
+    };
+</script>
+</body>
+</html>
